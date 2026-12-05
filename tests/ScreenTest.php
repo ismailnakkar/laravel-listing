@@ -25,11 +25,9 @@ final class ScreenTest extends TestCase
             $listing = Listing::for(Product::query())
                 ->search('q', ['name', 'reference'])
                 ->enum('status', Status::class)
-                ->enums('kind', Kind::class)
+                ->enum('kind', Kind::class)
                 ->flag('paid')
                 ->int('id')
-                ->date('from', 'day', '>=')
-                ->date('to', 'day', '<=')
                 ->sorts('name', 'price');
 
             return view('products', ['products' => $listing->paginate(3), 'listing' => $listing]);
@@ -40,9 +38,8 @@ final class ScreenTest extends TestCase
     {
         parent::setUp();
 
-        foreach ([['Desk', 30, 1, true, '2026-01-02'], ['Floor', 10, 0, false, '2026-01-03'],
-            ['Wall', 20, 1, false, '2026-01-04'], ['Table', 10, 0, true, '2026-01-05']] as [$name, $price, $status, $paid, $day]) {
-            Product::create(['name' => $name, 'price' => $price, 'status' => $status, 'paid' => $paid, 'day' => $day, 'kind' => 'book']);
+        foreach ([['Desk', 30, 1, true], ['Floor', 10, 0, false], ['Wall', 20, 1, false], ['Table', 10, 0, true]] as [$name, $price, $status, $paid]) {
+            Product::create(['name' => $name, 'price' => $price, 'status' => $status, 'paid' => $paid, 'kind' => 'book']);
         }
     }
 
@@ -65,21 +62,19 @@ final class ScreenTest extends TestCase
 
     public function test_the_form_refills_from_the_narrowed_values(): void
     {
-        $html = (string)$this->get('/products?q=%20desk%20&status=1&kind[]=film&kind[]=nope&paid=0&from=2026-01-02&to=2026-02-30&sort=-price')->assertOk()->getContent();
+        $html = (string)$this->get('/products?q=%20desk%20&status=1&kind=film&paid=0&sort=-price')->assertOk()->getContent();
 
         $this->assertStringContainsString('name="q" value="desk"', $html);
         $this->assertStringContainsString('<option value="1" selected>live</option>', $html);
         $this->assertStringContainsString('<option value="0" selected>Paid: no</option>', $html);
         $this->assertStringContainsString('<option value="film" selected>film</option>', $html);
         $this->assertStringContainsString('<option value="book" >book</option>', $html);
-        $this->assertStringContainsString('name="from" value="2026-01-02"', $html);
-        $this->assertStringContainsString('name="to" value=""', $html);
         $this->assertStringContainsString('name="sort" value="-price"', $html);
     }
 
     public function test_an_empty_form_submission_shows_the_default_list(): void
     {
-        $response = $this->get('/products?q=&status=&paid=&from=&to=&sort=')->assertOk();
+        $response = $this->get('/products?q=&status=&kind=&paid=&sort=')->assertOk();
 
         $this->assertSame(['Table', 'Wall', 'Floor'], $this->names($response));
         $this->assertStringNotContainsString('selected', (string)$response->getContent());
@@ -102,7 +97,6 @@ final class ScreenTest extends TestCase
             'id=99999999999999999999', 'id[]=1', 'status=nope', 'status=1x', 'status[]=1', 'kind=BOOK', 'kind[]=BOOK', 'kind[][]=book', 'kind[]=%FF', 'paid=on', 'paid[]=1',
             'sort=--price', 'sort[]=price', 'sort=password', 'sort=%FF',
             'page=9223372036854775807', 'page[]=2', 'page=-1',
-            'from=2026-02-30', 'to=2026-13-01', 'from[]=2026-01-02', 'to=10000-01-01', 'from=0000-01-01', 'from=2026-01%0002',
         ] as $query) {
             yield $query => [$query];
         }
@@ -115,7 +109,7 @@ final class ScreenTest extends TestCase
         $html = (string)$response->getContent();
 
         $this->assertSame(['Table', 'Wall', 'Floor'], $this->names($response));
-        $this->assertStringContainsString('name="from" value=""', $html);
-        $this->assertStringContainsString('name="to" value=""', $html);
+        $this->assertStringContainsString('name="q" value=""', $html);
+        $this->assertStringNotContainsString('selected', $html);
     }
 }

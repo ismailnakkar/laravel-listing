@@ -9,8 +9,11 @@ use Illuminate\Support\Str;
 /** @internal Narrows one raw query-string value: null when it does not read. */
 final class Input
 {
+    /** The default cap on a text or search value, in characters. */
+    public const int MAX_LENGTH = 255;
+
     /** Trimmed and non-empty. Invalid UTF-8 and NUL read as null: databases mishandle them. */
-    public static function string(mixed $input, int $max = 255): ?string
+    public static function string(mixed $input, int $max = self::MAX_LENGTH): ?string
     {
         if (! is_string($input) || ! mb_check_encoding($input, 'UTF-8') || str_contains($input, "\0")) {
             return null;

@@ -120,48 +120,13 @@ final class FilterTest extends TestCase
         $this->assertSame(1, $calls);
     }
 
-    public function test_enums_read_a_list_of_cases_and_drop_the_rest(): void
-    {
-        $status = fn (string $query): mixed => $this->listing($query)->enums('status', Status::class)->values['status'];
-
-        $this->assertSame([Status::draft, Status::live], $status('status[]=0&status[]=1'));
-        $this->assertSame([Status::live], $status('status=1'));
-        $this->assertSame([Status::live], $status('status[]=1&status[]=01&status[]=nope&status[]=&status[x][]=0'));
-
-        foreach (['', 'status=', 'status[]=nope', 'status[a][b]=1', 'status[]=%FF'] as $query) {
-            $this->assertSame([], $status($query), $query);
-        }
-
-        $this->assertSame([Kind::book], $this->listing('kind[]=book&kind[]=BOOK&kind[]=book')->enums('kind', Kind::class)->values['kind']);
-    }
-
-    public function test_ints_read_a_list_of_whole_numbers_within_max(): void
-    {
-        $ids = fn (string $query, int $max = PHP_INT_MAX): mixed => $this->listing($query)->ints('category', max: $max)->values['category'];
-
-        $this->assertSame([3, 1], $ids('category[]=3&category[]=1&category[]=003'));
-        $this->assertSame([7], $ids('category=7'));
-        $this->assertSame([5], $ids('category[]=5&category[]=2147483648', 2147483647));
-        $this->assertSame([0], $ids('category[]=0&category[]=00'));
-        $this->assertSame([], $ids('category[]=abc&category[]=-1&category[][]=2'));
-    }
-
-    public function test_a_list_of_more_than_1000_values_reads_as_empty(): void
-    {
-        $ids = fn (int $count): mixed => Listing::for(Product::query(), Request::create('/', 'GET', ['category' => array_map(strval(...), range(1, $count))]))
-            ->ints('category')->values['category'];
-
-        $this->assertCount(1000, $ids(1000));
-        $this->assertSame([], $ids(1001));
-    }
-
     /** A list page's state is its URL. */
     public function test_only_the_query_string_is_read(): void
     {
-        $json = Request::create('/?name=Desk', 'GET', [], [], [], ['CONTENT_TYPE' => 'application/json'], (string)json_encode(['category' => ['1', '2'], 'name' => 'Lamp']));
-        $listing = Listing::for(Product::query(), $json)->ints('category')->text('name');
+        $json = Request::create('/?name=Desk', 'GET', [], [], [], ['CONTENT_TYPE' => 'application/json'], (string)json_encode(['category' => '1', 'name' => 'Lamp']));
+        $listing = Listing::for(Product::query(), $json)->int('category')->text('name');
 
-        $this->assertSame([], $listing->values['category']);
+        $this->assertNull($listing->values['category']);
         $this->assertSame('Desk', $listing->values['name']);
 
         $posted = Listing::for(Product::query(), Request::create('/?sort=price', 'POST', ['name' => 'Lamp', 'sort' => 'name']))->text('name')->sorts('name', 'price');
@@ -170,42 +135,15 @@ final class FilterTest extends TestCase
         $this->assertSame('price', $posted->sort);
     }
 
-    public function test_a_list_filter_keeps_rows_matching_any_value_and_an_empty_list_adds_nothing(): void
-    {
-        Product::create(['name' => 'Desk', 'kind' => 'book', 'status' => 1, 'category_id' => 1]);
-        Product::create(['name' => 'Floor', 'kind' => 'film', 'status' => 0, 'category_id' => 2]);
-        Product::create(['name' => 'Wall', 'kind' => 'film', 'status' => 1, 'category_id' => 3]);
-        $calls = 0;
-
-        $names = function (string $query) use (&$calls): array {
-            return $this->listing($query)
-                ->enums('status', Status::class)
-                ->ints('category', 'category_id')
-                ->enums('kind', Kind::class, function (Builder $q, array $kinds) use (&$calls): void {
-                    $calls++;
-                    $q->whereIn('kind', $kinds);
-                })
-                ->defaultSort('id')
-                ->apply()->pluck('name')->all();
-        };
-
-        $this->assertSame(['Desk', 'Wall'], $names('status[]=1'));
-        $this->assertSame(['Desk', 'Floor', 'Wall'], $names('status[]=0&status[]=1'));
-        $this->assertSame(['Desk', 'Wall'], $names('category[]=1&category[]=3'));
-        $this->assertSame(['Floor', 'Wall'], $names('kind[]=film'));
-        $this->assertSame(['Desk', 'Floor', 'Wall'], $names('status[]=nope&category[]=-1&kind[]=BOOK'));
-        $this->assertSame(1, $calls);
-    }
-
     /** On a self-join every bare column is ambiguous. */
     public function test_a_column_left_to_default_is_the_models_own_on_a_join(): void
     {
-        Product::create(['name' => 'Desk', 'status' => 1, 'paid' => true, 'day' => '2026-10-01']);
-        Product::create(['name' => 'Floor', 'status' => 0, 'paid' => false, 'day' => '2026-10-02']);
+        Product::create(['name' => 'Desk', 'status' => 1, 'paid' => true]);
+        Product::create(['name' => 'Floor', 'status' => 0, 'paid' => false]);
 
         $query = Product::query()->join('products as twin', 'twin.id', '=', 'products.id')->select('products.*');
-        $listing = Listing::for($query, Request::create('/?name=Desk&id=1&paid=1&status=1&day=2026-10-01'))
-            ->text('name')->int('id')->flag('paid')->enum('status', Status::class)->date('day');
+        $listing = Listing::for($query, Request::create('/?name=Desk&id=1&paid=1&status=1'))
+            ->text('name')->int('id')->flag('paid')->enum('status', Status::class);
 
         $this->assertSame(['Desk'], $listing->apply()->pluck('name')->all());
     }

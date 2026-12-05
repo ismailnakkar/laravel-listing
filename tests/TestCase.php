@@ -36,9 +36,6 @@ abstract class TestCase extends Testbench
             $table->unsignedTinyInteger('status')->nullable();
             $table->boolean('paid')->default(false);
             $table->integer('price')->default(0);
-            $table->date('day')->nullable();
-            $table->date('day_cast')->nullable();
-            $table->dateTime('at', 3)->nullable();
             $table->timestamps();
         });
 

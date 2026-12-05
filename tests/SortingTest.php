@@ -196,15 +196,12 @@ final class SortingTest extends TestCase
         $this->assertSame(['Lamp', 'Floor', 'Desk', 'Table', 'Wall'], $this->names($this->listing('sort=-shelf')->sortsByCase('shelf', Shelf::class)));
     }
 
-    public function test_a_case_sort_serves_as_the_default_and_on_another_column(): void
+    public function test_a_case_sort_serves_as_the_default(): void
     {
         $this->seedShelves();
 
         $default = $this->listing()->sortsByCase('shelf', Shelf::class)->defaultSort('shelf');
         $this->assertSame(['Wall', 'Table', 'Desk', 'Floor', 'Lamp'], $this->names($default));
-
-        $named = $this->listing('sort=place')->sortsByCase('place', Shelf::class, 'products.shelf');
-        $this->assertSame(['Wall', 'Table', 'Desk', 'Floor', 'Lamp'], $this->names($named));
     }
 
     public function test_an_int_backed_case_sort_orders_by_its_cases(): void

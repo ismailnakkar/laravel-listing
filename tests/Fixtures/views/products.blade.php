@@ -6,9 +6,10 @@
             <option value="{{ $case->value }}" @selected($listing->values['status'] === $case)>{{ $case->name }}</option>
         @endforeach
     </select>
-    <select name="kind[]" multiple>
+    <select name="kind">
+        <option value="">Any kind</option>
         @foreach (\Listing\Tests\Fixtures\Kind::cases() as $kind)
-            <option value="{{ $kind->value }}" @selected(in_array($kind, $listing->values['kind'], true))>{{ $kind->name }}</option>
+            <option value="{{ $kind->value }}" @selected($listing->values['kind'] === $kind)>{{ $kind->name }}</option>
         @endforeach
     </select>
     <select name="paid">
@@ -16,8 +17,6 @@
         <option value="1" @selected($listing->values['paid'] === true)>Paid: yes</option>
         <option value="0" @selected($listing->values['paid'] === false)>Paid: no</option>
     </select>
-    <input type="date" name="from" value="{{ $listing->values['from'] }}">
-    <input type="date" name="to" value="{{ $listing->values['to'] }}">
     <input type="hidden" name="sort" value="{{ $listing->sort }}">
     <button>Filter</button>
 </form>

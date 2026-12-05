@@ -31,8 +31,6 @@ public function index()
         ->enum('status', OrderStatus::class)
         ->flag('paid')
         ->search('q', ['orders.reference', 'customers.email'])
-        ->date('from', 'orders.created_at', '>=')
-        ->date('to', 'orders.created_at', '<=')
         ->sorts('reference', 'total', 'created_at', customer: 'customer_name')
         ->defaultSort('-created_at');
 
@@ -40,8 +38,8 @@ public function index()
 }
 ```
 
-`?status=shipped&paid=0&q=lamp&from=2026-10-01&sort=-total&page=2` is the second page of unpaid, shipped orders
-matching "lamp" since October 1st, largest first.
+`?status=shipped&paid=0&q=lamp&sort=-total&page=2` is the second page of unpaid, shipped orders matching "lamp",
+largest first.
 
 The listing reads the current request, or one passed second, and its page links follow the same request. Only the query
 string is read: a form or JSON body never sets a filter, a sort or a page. `sort`, `page` and `cursor` are the
@@ -52,9 +50,9 @@ listing's own keys: a filter key that is one, or nests under one (`page.size`), 
 | Member | Does |
 | --- | --- |
 | `Listing::for($query, $request = null)` | a listing of an Eloquent query or relation |
-| `int()`, `text()`, `flag()`, `enum()`, `enums()`, `ints()`, `search()`, `date()` | add a filter: [Filters](#filters) |
+| `int()`, `text()`, `flag()`, `enum()`, `search()` | add a filter: [Filters](#filters) |
 | `sorts(...$columns)`, `defaultSort($sort)` | the names `?sort=` may use, and the order otherwise: [Sorts](#sorts) |
-| `sortsByCase($name, Enum::class, $column = null)` | a name that orders an enum column by its cases: [Sorts](#sorts) |
+| `sortsByCase($name, Enum::class)` | a name that orders an enum column by its cases: [Sorts](#sorts) |
 | `when()`, `unless()` | Laravel's `Conditionable`, to declare a filter or sort on a condition |
 | `paginate()`, `simplePaginate()`, `cursorPaginate()` | the page of rows: [Paging](#paging) |
 | `apply()` | the filtered, sorted query without paging |
@@ -71,24 +69,20 @@ listing's own keys: a filter key that is one, or nests under one (`page.size`), 
 | `text($key, $column = null, $max = 255)` | the trimmed string, up to `$max` characters | the column equals it |
 | `flag($key, $column = null)` | `'1'` as `true`, `'0'` as `false` | the column equals it |
 | `enum($key, Enum::class, $column = null)` | the backed case; an int-backed enum reads digits only | the column equals it |
-| `enums($key, Enum::class, $column = null)` | a list of cases: `?key[]=a&key[]=b`, or `?key=a` | the column is any of them |
-| `ints($key, $column = null, $max = PHP_INT_MAX)` | a list of whole numbers, `0` to `$max` | the column is any of them |
 | `search($key, $columns = null, $max = 255)` | the trimmed string, up to `$max` characters | any column contains it |
-| `date($key, $column = null, $operator = '=')` | a real day, `2026-10-01` | the column is on (`=`), on or after (`>=`) or on or before (`<=`) it |
 
-- A value that does not read, an empty form field included, is `null` and filters nothing. `enums()` and `ints()` drop
-  what does not read and hold a list, empty when nothing reads; more than 1000 values read as empty.
+- A value that does not read, an empty form field included, is `null` and filters nothing.
 - The column defaults to the key on the listed model's table (`orders.status`), so it stays unambiguous on a join. A
   column you pass is used as written: name a joined or pivot column in full (`customers.email`, `team_user.role`).
 - A dotted key reads nested input: `text('filter.name', 'name')` reads `?filter[name]=` into `values['filter.name']`.
   Give it a column: the default is the key as written, which reads `filter` as a table.
 - A `flag()` checkbox needs `value="1"`; without it the browser sends `on`, which reads as `null`.
-- Declaring a key twice throws, and so does `enum()` or `enums()` on an enum that is not backed.
+- Declaring a key twice throws, and so does `enum()` on an enum that is not backed.
 
 ### Custom filters
 
 Every filter but `search()` takes a closure in place of the column. It runs only when there is a value, and gets the
-query and that value (a non-empty list for `enums()` and `ints()`, the `Y-m-d` string for `date()`).
+query and that value.
 
 ```php
 use Illuminate\Database\Eloquent\Builder;
@@ -107,15 +101,6 @@ An expression, alone or in the list, is searched as written. It is raw SQL: neve
 ```php
 ->search('q', DB::raw('customers.email collate utf8mb4_unicode_ci'))
 ```
-
-### Date ranges
-
-`?from=2026-10-01&to=2026-10-31` keeps `created_at >= '2026-10-01'` and `< '2026-11-01'`: both days count, whole, and
-an index on the column serves the range. Days are on the column's own clock:
-
-- `date`, `dateTime`, and `timestamp` outside MySQL and MariaDB: `app.timezone`, the clock Eloquent writes in.
-- MySQL's and MariaDB's `timestamp`, PostgreSQL's `timestamptz`: the connection's time zone, so keep
-  `database.connections.*.timezone` equal to `app.timezone` (a named zone on MySQL needs its time zone tables loaded).
 
 ## Sorts
 
@@ -141,8 +126,8 @@ Listing::for(Ad::query())
 
 - Ascending is the declared order; a value no case holds, or null, comes after them all. Descending reverses the whole
   order, those first.
-- The column defaults to the name on the model's table. A name given again, to `sorts()` or `sortsByCase()`, takes the
-  new order.
+- It orders the column of that name on the model's table. A name given again, to `sorts()` or `sortsByCase()`, takes
+  the new order.
 - It orders by `CASE column WHEN ? THEN 0 … END`, which no index serves: keep it to small tables or narrow filters.
 - A listing that declares one pages with `paginate()` or `simplePaginate()`; `cursorPaginate()` throws, as a position
   is no column a cursor can hold.
@@ -168,8 +153,6 @@ PostgreSQL, the index must cover the column and the key.
         <option value="1" @selected($listing->values['paid'] === true)>Paid: yes</option>
         <option value="0" @selected($listing->values['paid'] === false)>Paid: no</option>
     </select>
-    <input type="date" name="from" value="{{ $listing->values['from'] }}">
-    <input type="date" name="to" value="{{ $listing->values['to'] }}">
     <input type="hidden" name="sort" value="{{ $listing->sort }}">
     <button>Filter</button>
 </form>
@@ -179,16 +162,6 @@ Refill the form from `$listing->values`, never from the request: `{{ request('q'
 Laravel's request helpers (`enum()`, `date()`, `boolean()`, `string()`, `integer()`) throw on or misread such input.
 Every declared key is there, holding its typed value or `null`, so compare with `===`. The hidden `sort` keeps the order
 when the form is sent.
-
-For `enums()` and `ints()`, name the field `status[]` and test membership:
-
-```blade
-<select name="status[]" multiple>
-    @foreach (\App\Enums\OrderStatus::cases() as $status)
-        <option value="{{ $status->value }}" @selected(in_array($status, $listing->values['status'], true))>{{ $status->name }}</option>
-    @endforeach
-</select>
-```
 
 A sortable header:
 
@@ -242,9 +215,8 @@ once, keep it in a declared property (`private ?Listing $listing = null;`, then
 
 - **SQLite** reads a misspelled bare column as a string, so it matches nothing, or every row in a search, with no
   error. Test on the database you deploy, or name columns in full (`orders.status`).
-- **PostgreSQL** fails, instead of matching nothing, on a value the column's type cannot hold. Give `int()` and
-  `ints()` on an `integer` column `max: 2147483647`, and filter a `uuid` column with a closure that checks
-  `Str::isUuid()` first.
+- **PostgreSQL** fails, instead of matching nothing, on a value the column's type cannot hold. Give `int()` on an
+  `integer` column `max: 2147483647`, and filter a `uuid` column with a closure that checks `Str::isUuid()` first.
 - **GROUP BY or DISTINCT** listings fail on PostgreSQL and MySQL: the key tiebreak orders by a column that is neither
   grouped nor selected.
 - **MySQL and MariaDB:** a `utf8mb3` column fails on an emoji search; use `utf8mb4`.
@@ -264,6 +236,12 @@ DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_DATABASE=listing DB_USERNAME=postgres D
 Before a release, run a mutation pass on SQLite and PostgreSQL: revert each guard, and some test must fail.
 
 ## Upgrading
+
+### From 0.7
+
+- `enums()`, `ints()` and `date()` are removed: filter one case or number with `enum()` or `int()`, and a list or a
+  day range in the app's own query.
+- `sortsByCase()` drops its third `$column` argument: it orders the column named after the sort on the model's table.
 
 ### From 0.6.4
 

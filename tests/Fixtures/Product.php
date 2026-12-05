@@ -9,9 +9,4 @@ use Illuminate\Database\Eloquent\Model;
 final class Product extends Model
 {
     protected $guarded = [];
-
-    protected function casts(): array
-    {
-        return ['day_cast' => 'date'];
-    }
 }

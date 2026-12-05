@@ -33,15 +33,6 @@ final class Listing
 {
     use Conditionable;
 
-    private const string SORT = 'sort';
-
-    private const string PAGE = 'page';
-
-    private const string CURSOR = 'cursor';
-
-    /** The query keys the listing reads itself: no filter key may be one, or nest under one. */
-    private const array OWN_KEYS = [self::SORT, self::PAGE, self::CURSOR];
-
     /** protectAllPages() keeps the offset in range up to this page size. */
     private const int MAX_PROTECTED_PAGE_SIZE = 10_000;
 
@@ -49,7 +40,7 @@ final class Listing
     private const string DATA_EXCEPTION = '22';
 
     /**
-     * Each key's narrowed value, for refilling the form: null when none reads; enums() and ints() hold a list.
+     * Each key's narrowed value, for refilling the form: null when none reads.
      *
      * @var array<string, mixed>
      */
@@ -100,7 +91,7 @@ final class Listing
         $maxPage = intdiv(PHP_INT_MAX, self::MAX_PROTECTED_PAGE_SIZE);
 
         Paginator::currentPageResolver(
-            static fn (string $pageName = self::PAGE): int => Input::positiveInt(request()->query($pageName), $maxPage) ?? 1,
+            static fn (string $pageName = QueryKey::page->value): int => Input::positiveInt(request()->query($pageName), $maxPage) ?? 1,
         );
     }
 
@@ -119,7 +110,7 @@ final class Listing
      *
      * @param  string|(Closure(Query<*>, string): mixed)|null  $column
      */
-    public function text(string $key, string|Closure|null $column = null, int $max = 255): static
+    public function text(string $key, string|Closure|null $column = null, int $max = Input::MAX_LENGTH): static
     {
         return $this->add(Filter::text($key, $this->column($key, $column), $max));
     }
@@ -148,50 +139,15 @@ final class Listing
     }
 
     /**
-     * Any of the backed cases a list names (`?status[]=draft&status[]=live`, or `?status=draft`); the rest are dropped.
-     *
-     * @template TEnum of BackedEnum
-     *
-     * @param  class-string<TEnum>  $enum
-     * @param  string|(Closure(Query<*>, non-empty-list<TEnum>): mixed)|null  $column
-     */
-    public function enums(string $key, string $enum, string|Closure|null $column = null): static
-    {
-        return $this->add(Filter::enums($key, $enum, $this->column($key, $column)));
-    }
-
-    /**
-     * Any of the whole numbers from 0 to $max a list names (`?category[]=3&category[]=7`, or `?category=3`); the rest
-     * are dropped.
-     *
-     * @param  string|(Closure(Query<*>, non-empty-list<int>): mixed)|null  $column
-     */
-    public function ints(string $key, string|Closure|null $column = null, int $max = PHP_INT_MAX): static
-    {
-        return $this->add(Filter::ints($key, $this->column($key, $column), $max));
-    }
-
-    /**
      * Rows where any column contains the trimmed term literally; an expression is searched as written. Letter case is
      * as whereLike(): the collation on MySQL and MariaDB, ILIKE on PostgreSQL, ASCII case ignored on
      * SQLite.
      *
      * @param  string|Expression|non-empty-list<string|Expression>|null  $columns
      */
-    public function search(string $key, string|Expression|array|null $columns = null, int $max = 255): static
+    public function search(string $key, string|Expression|array|null $columns = null, int $max = Input::MAX_LENGTH): static
     {
         return $this->add(Filter::search($key, $columns ?? $this->qualify($key), $max));
-    }
-
-    /**
-     * A day, `2026-10-01`, compared whole: '=' that day, '>=' from it, '<=' up to it; a range is two on one column.
-     *
-     * @param  string|(Closure(Query<*>, string): mixed)|null  $column
-     * @param  '='|'>='|'<='  $operator
-     */
-    public function date(string $key, string|Closure|null $column = null, string $operator = '='): static
-    {
-        return $this->add(Filter::date($key, $this->column($key, $column), $operator));
     }
 
     /**
@@ -215,14 +171,14 @@ final class Listing
 
     /**
      * Adds a name `?sort=` may use that orders an enum column by its cases' declared order, ascending; a value no case
-     * holds, or null, comes after them all, and descending reverses the whole order. No index serves it. The column
-     * defaults to $name on the model's table; a name given again takes its new order.
+     * holds, or null, comes after them all, and descending reverses the whole order. No index serves it. It orders
+     * $name on the model's table; a name given again takes its new order.
      *
      * @param  class-string<BackedEnum>  $enum
      */
-    public function sortsByCase(string $name, string $enum, ?string $column = null): static
+    public function sortsByCase(string $name, string $enum): static
     {
-        $this->sorts[$name] = CaseOrder::of($enum, $column ?? $this->qualify($name));
+        $this->sorts[$name] = CaseOrder::of($enum, $this->qualify($name));
         $this->resolveSort();
 
         return $this;
@@ -265,7 +221,7 @@ final class Listing
     {
         $perPage = $this->perPage($perPage);
 
-        return $this->links($this->apply()->paginate($perPage, ['*'], self::PAGE, $this->page($perPage)));
+        return $this->links($this->apply()->paginate($perPage, ['*'], QueryKey::page->value, $this->page($perPage)));
     }
 
     /**
@@ -277,7 +233,7 @@ final class Listing
     {
         $perPage = $this->perPage($perPage);
 
-        return $this->links($this->apply()->simplePaginate($perPage, ['*'], self::PAGE, $this->page($perPage)));
+        return $this->links($this->apply()->simplePaginate($perPage, ['*'], QueryKey::page->value, $this->page($perPage)));
     }
 
     /**
@@ -293,7 +249,7 @@ final class Listing
         }
 
         $perPage = $this->perPage($perPage);
-        $cursor = $this->request->query(self::CURSOR);
+        $cursor = $this->request->query(QueryKey::cursor->value);
 
         try {
             return $this->cursorPage($perPage, is_string($cursor) ? $cursor : null);
@@ -317,9 +273,9 @@ final class Listing
         }
 
         return $this->request->fullUrlWithQuery([
-            self::SORT   => (string)$this->current->toggled($name),
-            self::PAGE   => null,
-            self::CURSOR => null,
+            QueryKey::sort->value   => (string)$this->current->toggled($name),
+            QueryKey::page->value   => null,
+            QueryKey::cursor->value => null,
         ]);
     }
 
@@ -335,7 +291,6 @@ final class Listing
         return $column ?? $this->qualify($key);
     }
 
-    /** On the listed model's table. */
     private function qualify(string $column): string
     {
         return $this->query->getModel()->qualifyColumn($column);
@@ -345,7 +300,7 @@ final class Listing
     {
         $root = Str::before($filter->key, '.');
 
-        if (in_array($root, self::OWN_KEYS, true)) {
+        if (QueryKey::tryFrom($root) !== null) {
             throw new LogicException("[{$root}] is the listing's own query key.");
         }
 
@@ -361,7 +316,7 @@ final class Listing
 
     private function resolveSort(): void
     {
-        $input = Input::string($this->request->query(self::SORT));
+        $input = Input::string($this->request->query(QueryKey::sort->value));
         $sort = $input === null ? null : Sort::parse($input);
 
         $this->current = $sort !== null && array_key_exists($sort->name, $this->sorts) ? $sort : $this->default;
@@ -389,7 +344,7 @@ final class Listing
     /** Capped so a huge `?page` cannot overflow the offset. */
     private function page(int $perPage): int
     {
-        return Input::positiveInt($this->request->query(self::PAGE), intdiv(PHP_INT_MAX, $perPage)) ?? 1;
+        return Input::positiveInt($this->request->query(QueryKey::page->value), intdiv(PHP_INT_MAX, $perPage)) ?? 1;
     }
 
     /**
@@ -400,6 +355,6 @@ final class Listing
      */
     private function cursorPage(int $perPage, ?string $cursor): CursorPaginator
     {
-        return $this->links($this->apply()->cursorPaginate($perPage, ['*'], self::CURSOR, $cursor ?? ''));
+        return $this->links($this->apply()->cursorPaginate($perPage, ['*'], QueryKey::cursor->value, $cursor ?? ''));
     }
 }
