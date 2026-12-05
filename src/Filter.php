@@ -6,8 +6,8 @@ namespace Listing;
 
 use BackedEnum;
 use Closure;
-use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Grammars\PostgresGrammar;
 use InvalidArgumentException;
 use ReflectionEnum;
@@ -72,6 +72,7 @@ final readonly class Filter
         return ($this->read)($input);
     }
 
+    /** @param  Builder<*>  $query */
     public function apply(Builder $query, mixed $value): void
     {
         if ($value !== null) {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Listing;
 
-use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Builder;
 
 /** @internal `?sort=`: `total` is ascending, `-total` descending. */
 final readonly class Sort
@@ -32,6 +32,8 @@ final readonly class Sort
     /**
      * Replaces any order, so a relation's own `latest()` cannot outrank the header, then breaks ties on the key so rows
      * keep their place across pages; the key goes in once.
+     *
+     * @param  Builder<*>  $query
      */
     public function apply(Builder $query, string|CaseOrder $by): void
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Listing;
 
 use BackedEnum;
-use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use InvalidArgumentException;
 
 /** @internal An enum column in its cases' declared order; a value no case holds, or null, comes after them all. */
@@ -27,7 +27,11 @@ final readonly class CaseOrder
         return new self($column, array_map(static fn (BackedEnum $case): int|string => $case->value, $enum::cases()));
     }
 
-    /** `case <column> when ? then 0 when ? then 1 … else <count> end`, its values bound. */
+    /**
+     * `case <column> when ? then 0 when ? then 1 … else <count> end`, its values bound.
+     *
+     * @param  Builder<*>  $query
+     */
     public function orderBy(Builder $query, Direction $direction): void
     {
         $whens = implode(' ', array_map(static fn (int $position): string => "when ? then {$position}", array_keys($this->values)));
