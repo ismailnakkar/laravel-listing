@@ -5,7 +5,7 @@ a stale bookmark or a hostile URL shows the default list, never a 4xx or 5xx.
 
 ## Install
 
-Needs PHP 8.4+, Laravel 13, and MySQL, MariaDB, PostgreSQL or SQLite.
+Needs PHP 8.4+, Laravel 13.10+, and MySQL, MariaDB, PostgreSQL or SQLite.
 
 ```bash
 composer require ismailnakkar/laravel-listing
@@ -236,6 +236,10 @@ DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_DATABASE=listing DB_USERNAME=postgres D
 Before a release, run a mutation pass on SQLite and PostgreSQL: revert each guard, and some test must fail.
 
 ## Upgrading
+
+### From 0.8
+
+- Nothing to change in code: 0.9 requires Laravel 13.10 or newer.
 
 ### From 0.7
 

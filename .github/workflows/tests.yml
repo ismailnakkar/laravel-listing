@@ -36,7 +36,8 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
 
-      # Laravel 13.0, the prefer-lowest floor, has advisories; only advisory blocking is turned off.
+      # The lowest legs install Laravel 13.10, composer.json's floor; it has security advisories, so only advisory
+      # blocking is turned off: malware and abandoned-package blocking stay on.
       - run: composer update --${{ matrix.deps }} --prefer-dist --no-interaction --no-progress
         env:
           COMPOSER_POLICY_ADVISORIES_BLOCK: ${{ matrix.deps == 'prefer-lowest' && '0' || '1' }}

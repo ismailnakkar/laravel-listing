@@ -242,7 +242,7 @@ final class SortingTest extends TestCase
     public function test_a_case_sort_on_an_enum_that_is_not_backed_throws(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('is not a backed enum.');
+        $this->expectExceptionMessageIsOrContains('is not a backed enum.');
 
         $this->listing()->sortsByCase('shelf', Pure::class); // @phpstan-ignore argument.type
     }
